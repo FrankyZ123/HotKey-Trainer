@@ -1,0 +1,17 @@
+# HotKey Trainer Requirements
+# Note: This project uses only Python standard library
+# No pip installations required!
+
+# System Requirements:
+# - macOS 10.14+
+# - Python 3.6+ (pre-installed on macOS)
+# - Hammerspoon (https://www.hammerspoon.org/)
+
+# The following are used from Python standard library:
+# - time
+# - sys
+# - os
+# - subprocess
+# - pathlib
+
+# No external Python packages needed!
