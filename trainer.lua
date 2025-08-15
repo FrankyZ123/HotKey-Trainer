@@ -9,10 +9,15 @@ hs.hotkey.bind({"cmd", "shift"}, "-", function()
     trainer_active = not trainer_active
     
     if trainer_active then
-        -- Open file handle and keep it open
+        -- Create directory if it doesn't exist
+        os.execute("mkdir -p ~/hotkey-trainer")
+        
+        -- Clear the file for a fresh start
         file_handle = io.open(COMM_FILE, "w")
         file_handle:write("")
         file_handle:close()
+        
+        -- Open for appending with no buffering
         file_handle = io.open(COMM_FILE, "a")
         file_handle:setvbuf("no")  -- No buffering - instant writes
         
@@ -22,6 +27,10 @@ hs.hotkey.bind({"cmd", "shift"}, "-", function()
             file_handle:close()
             file_handle = nil
         end
+        
+        -- Delete the capture file when trainer stops
+        os.remove(COMM_FILE)
+        
         hs.alert.show("🟢 Trainer OFF - Keys normal")
     end
 end)
