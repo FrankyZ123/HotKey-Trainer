@@ -51,6 +51,15 @@ hs.eventtap.new({hs.eventtap.event.types.keyDown}, function(e)
     
     local char = e:getCharacters() or ""
     
+    -- FIX: Replace whitespace characters with readable names
+    if keyCode == 48 then
+        char = "tab"
+    elseif keyCode == 49 then
+        char = "space"
+    elseif keyCode == 36 then
+        char = "return"
+    end
+    
     -- Build combo
     local output = ""
     if flags.cmd then output = output .. "cmd+" end
