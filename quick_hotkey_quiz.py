@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Simple Hotkey Practice - Just type what you see
+Simple Hotkey Practice - Smart version with better trainer management
 """
 
 import time
 import sys
 import os
+import subprocess
 from pathlib import Path
 
 class HotkeyPractice:
@@ -13,13 +14,18 @@ class HotkeyPractice:
         self.capture_file = Path.home() / "hotkey-trainer" / "captured_keys.txt"
         self.last_position = 0
         
-        # 5 shortcuts to practice
+        # 10 shortcuts to practice - progressing from simple to complex
         self.shortcuts = [
-            "cmd+n",           # Simple 2-key
-            "shift+cmd+n",     # 3-key combo
-            "space",           # Single key
-            "cmd+delete",      # Modifier + special
-            "shift+cmd+.",     # Modifiers + punctuation
+            "cmd+n",           # Simple 2-key (new file/window)
+            "shift+cmd+n",     # 3-key combo (new folder)
+            "space",           # Single key (quick look/play)
+            "cmd+delete",      # Modifier + special (delete line)
+            "shift+cmd+.",     # Modifiers + punctuation (show hidden files)
+            "cmd+w",           # Close tab/window
+            "alt+cmd+escape",  # Force quit
+            "cmd+shift+3",     # Screenshot entire screen
+            "ctrl+cmd+space",  # Emoji picker
+            "shift+cmd+/",     # Help menu search
         ]
     
     def clear_screen(self):
@@ -32,6 +38,33 @@ class HotkeyPractice:
             with open(self.capture_file, 'w') as f:
                 f.write("")
             self.last_position = 0
+    
+    def toggle_trainer(self):
+        """Toggle the trainer using AppleScript"""
+        # Send Cmd+Shift+- using AppleScript
+        subprocess.run([
+            'osascript', '-e',
+            'tell application "System Events" to key code 27 using {command down, shift down}'
+        ], capture_output=True)
+        time.sleep(0.5)  # Give it time to toggle
+    
+    def ensure_trainer_on(self):
+        """Make sure trainer is ON"""
+        if not self.capture_file.exists():
+            print("Activating trainer...")
+            self.toggle_trainer()
+            if self.capture_file.exists():
+                print("✅ Trainer activated")
+            else:
+                print("⚠️  Please press Cmd+Shift+- to activate trainer")
+                input("Press Enter when you see '🔴 Trainer ON'...")
+    
+    def ensure_trainer_off(self):
+        """Make sure trainer is OFF"""
+        if self.capture_file.exists():
+            print("Deactivating trainer for menu...")
+            self.toggle_trainer()
+            time.sleep(0.3)
     
     def read_new_keys(self):
         """Read any new keys from capture file"""
@@ -74,6 +107,9 @@ class HotkeyPractice:
     
     def practice_shortcut(self, shortcut, number, total):
         """Practice a single shortcut"""
+        # Make sure trainer is ON for practice
+        self.ensure_trainer_on()
+        
         self.clear_screen()
         self.clear_capture_file()
         
@@ -121,17 +157,24 @@ class HotkeyPractice:
         print("HOTKEY PRACTICE")
         print("=" * 50)
         print()
-        print("I'll show you 5 keyboard shortcuts to type.")
-        print("Type each one correctly to continue.")
-        print()
-        print("⚠️  First, activate the trainer: Cmd+Shift+-")
-        print("   (You should see '🔴 Trainer ON')")
-        print()
-        input("Press Enter when trainer is ON...")
+        
+        # Check if trainer is already on
+        if self.capture_file.exists():
+            print("✅ Trainer is already active!")
+            print()
+        else:
+            print("The trainer needs to be activated for practice.")
+            print("I'll do this automatically for you.")
+            print()
+            input("Press Enter to continue...")
+            self.ensure_trainer_on()
         
         # Practice each shortcut
         for i, shortcut in enumerate(self.shortcuts, 1):
             self.practice_shortcut(shortcut, i, len(self.shortcuts))
+        
+        # Turn OFF trainer before showing final menu
+        self.ensure_trainer_off()
         
         # Done!
         self.clear_screen()
@@ -139,11 +182,13 @@ class HotkeyPractice:
         print("✅ PRACTICE COMPLETE!")
         print("=" * 50)
         print()
-        print("You successfully typed all 5 shortcuts:")
-        for s in self.shortcuts:
-            print(f"  • {s}")
+        print("You successfully typed all 10 shortcuts:")
+        for i, s in enumerate(self.shortcuts, 1):
+            print(f"  {i:2}. {s}")
         print()
         print("Great job! 🎉")
+        print()
+        print("Trainer has been turned OFF so you can type normally.")
 
 def main():
     """Main entry point"""
@@ -152,7 +197,11 @@ def main():
     try:
         practice.run_practice()
     except KeyboardInterrupt:
+        # Make sure to turn trainer off on exit
         print("\n\nPractice cancelled!")
+        if practice.capture_file.exists():
+            print("Turning off trainer...")
+            practice.toggle_trainer()
         sys.exit(0)
 
 if __name__ == "__main__":
