@@ -2,6 +2,8 @@
 
 A macOS keyboard shortcut training tool that helps you practice and master hotkeys by temporarily intercepting keystrokes. Perfect for learning new shortcuts without accidentally triggering system commands!
 
+For a demonstration of it works, click [here](https://www.loom.com/share/de9faaebecec407b8c86d43201039d28?sid=8886b8a2-1f62-43ae-820e-9068c077a770)!
+
 ![macOS](https://img.shields.io/badge/macOS-10.14+-blue)
 ![Python](https://img.shields.io/badge/Python-3.6+-green)
 ![Hammerspoon](https://img.shields.io/badge/Hammerspoon-0.9.90+-orange)
