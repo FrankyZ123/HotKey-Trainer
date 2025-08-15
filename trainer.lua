@@ -1,4 +1,4 @@
--- HotKey Trainer Module - Real-time version with full key tracking
+-- HotKey Trainer Module - Fixed version that properly blocks keys
 local M = {}
 local COMM_FILE = os.getenv("HOME") .. "/hotkey-trainer/captured_keys.txt"
 local trainer_active = false
@@ -75,7 +75,6 @@ local function getKeyName(keyCode, char)
         [109] = "f10",
         [103] = "f11",
         [111] = "f12",
-        [179] = "globe",  -- Globe/fn key on newer Macs
         -- Letter keys
         [0] = "a",
         [11] = "b",
@@ -102,7 +101,29 @@ local function getKeyName(keyCode, char)
         [13] = "w",
         [7] = "x",
         [16] = "y",
-        [6] = "z"
+        [6] = "z",
+        -- Number keys
+        [18] = "1",
+        [19] = "2",
+        [20] = "3",
+        [21] = "4",
+        [23] = "5",
+        [22] = "6",
+        [26] = "7",
+        [28] = "8",
+        [25] = "9",
+        [29] = "0",
+        -- Punctuation
+        [27] = "-",
+        [24] = "=",
+        [33] = "[",
+        [30] = "]",
+        [42] = "\\",
+        [41] = ";",
+        [39] = "'",
+        [43] = ",",
+        [47] = ".",
+        [44] = "/"
     }
     
     -- First check if it's a special key
@@ -125,44 +146,40 @@ local function getKeyName(keyCode, char)
     return "key" .. keyCode
 end
 
--- Capture regular key presses AND system keys
+-- CRITICAL: Capture ALL key events when trainer is active
 local keyDownTap = hs.eventtap.new({
     hs.eventtap.event.types.keyDown,
-    hs.eventtap.event.types.systemDefined,
-    hs.eventtap.event.types.NSSystemDefined
+    hs.eventtap.event.types.keyUp,  -- Also capture key up to fully block
+    hs.eventtap.event.types.systemDefined
 }, function(e)
-    if not trainer_active then 
-        return false 
-    end
-    
     local flags = e:getFlags()
     local keyCode = e:getKeyCode()
     
-    -- Let the toggle combo through
+    -- FIRST: Always let the toggle combo through (- key is keyCode 27)
     if flags.cmd and flags.shift and keyCode == 27 then
-        return false
+        return false  -- Never block the toggle!
     end
     
+    -- THEN: Check if trainer is active
+    if not trainer_active then 
+        return false  -- Let keys through when trainer is off
+    end
+    
+    -- Only process keyDown events for logging (ignore keyUp)
+    if e:getType() ~= hs.eventtap.event.types.keyDown then
+        return true  -- Block keyUp events but don't log them
+    end
     local char = e:getCharacters() or ""
     local keyName = getKeyName(keyCode, char)
     
     -- Skip pure modifier key presses (they're handled by flagsChanged)
-    -- Also skip mouse events and the globe key (handled elsewhere)
     if keyName == "key63" or  -- fn key
        keyName == "key55" or keyName == "key54" or  -- cmd (left and right)
        keyName == "key56" or keyName == "key60" or  -- shift
        keyName == "key57" or  -- capslock
        keyName == "key58" or keyName == "key61" or  -- alt
-       keyName == "key59" or keyName == "key62" or  -- ctrl
-       keyName == "globe" or  -- globe/fn key
-       keyCode == 179 or  -- globe key by code
-       (keyCode == 0 and char == "") then  -- phantom 'a' from mouse events
-        return true
-    end
-    
-    -- Skip mouse events (they shouldn't generate key events anyway)
-    if not keyName or keyName == "" then
-        return true
+       keyName == "key59" or keyName == "key62" then  -- ctrl
+        return true  -- Still block them!
     end
     
     -- Build combo for keys with modifiers
@@ -180,20 +197,21 @@ local keyDownTap = hs.eventtap.new({
         file_handle:flush()  -- Force immediate write
     end
     
-    return true  -- Block other keys when training
+    return true  -- ALWAYS block keys when training is active
 end)
 
 -- Capture modifier key presses (shift, capslock, etc when pressed alone)
 local flagsChangedTap = hs.eventtap.new({hs.eventtap.event.types.flagsChanged}, function(e)
-    if not trainer_active then 
-        return false 
-    end
-    
     local flags = e:getFlags()
     local keyCode = e:getKeyCode()
     
-    -- Let the toggle combo through
+    -- FIRST: Always let the toggle combo through
     if flags.cmd and flags.shift and keyCode == 27 then
+        return false  -- Never block the toggle!
+    end
+    
+    -- THEN: Check if trainer is active
+    if not trainer_active then 
         return false
     end
     
@@ -209,7 +227,6 @@ local flagsChangedTap = hs.eventtap.new({hs.eventtap.event.types.flagsChanged}, 
     
     -- Check for capslock key press (keyCode 57)
     if keyCode == 57 then
-        -- Capslock toggles, so we check if state changed
         if flags.capslock ~= prev_flags.capslock then
             output = "capslock\n"
         end
@@ -217,16 +234,8 @@ local flagsChangedTap = hs.eventtap.new({hs.eventtap.event.types.flagsChanged}, 
     end
     
     -- Check for other modifier keys when pressed alone
-    if keyCode == 55 or keyCode == 54 then  -- Command keys (left = 55, right = 54)
+    if keyCode == 55 or keyCode == 54 then  -- Command keys
         if flags.cmd and not prev_flags.cmd then
-            output = "cmd\n"
-        end
-        prev_flags.cmd = flags.cmd
-    end
-    
-    -- Special handling for right command on some keyboards (might be alt-gr)
-    if keyCode == 61 and flags.cmd and not flags.alt then
-        if not prev_flags.cmd then
             output = "cmd\n"
         end
         prev_flags.cmd = flags.cmd
@@ -246,8 +255,7 @@ local flagsChangedTap = hs.eventtap.new({hs.eventtap.event.types.flagsChanged}, 
         prev_flags.ctrl = flags.ctrl
     end
     
-    -- Check for Function key (fn) - keyCode 63
-    if keyCode == 63 then
+    if keyCode == 63 then  -- Function key
         if flags.fn and not prev_flags.fn then
             output = "fn\n"
         end
@@ -260,12 +268,28 @@ local flagsChangedTap = hs.eventtap.new({hs.eventtap.event.types.flagsChanged}, 
         file_handle:flush()
     end
     
-    return true  -- Block modifier keys when training
+    return true  -- ALWAYS block modifier keys when training
 end)
 
 -- Start both event taps
 keyDownTap:start()
 flagsChangedTap:start()
 
-hs.alert.show("HotKey Trainer Module Loaded (with Arrow key support)")
+-- Make sure we clean up on reload
+local function cleanup()
+    if file_handle then
+        file_handle:close()
+        file_handle = nil
+    end
+    if keyDownTap then keyDownTap:stop() end
+    if flagsChangedTap then flagsChangedTap:stop() end
+end
+
+-- Set up cleanup on reload
+if _G.hotkeyTrainerCleanup then
+    _G.hotkeyTrainerCleanup()
+end
+_G.hotkeyTrainerCleanup = cleanup
+
+hs.alert.show("HotKey Trainer Module Loaded (Keys will be BLOCKED when active)")
 return M
